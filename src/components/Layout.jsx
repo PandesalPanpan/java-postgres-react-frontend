@@ -1,0 +1,72 @@
+import { Link, useLocation } from 'react-router-dom';
+import { Moon, Sun, GraduationCap } from 'lucide-react';
+import { useTheme } from './theme-provider';
+import { Button } from './ui/button';
+
+const Layout = ({ children }) => {
+  const location = useLocation();
+  const { theme, setTheme } = useTheme();
+
+  const toggleTheme = () => {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {/* Navigation Bar */}
+      <nav className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container flex h-16 items-center">
+          <div className="flex flex-1 items-center justify-between">
+            <Link 
+              to="/" 
+              className="flex items-center space-x-2 font-semibold text-lg hover:text-primary transition-colors"
+            >
+              <GraduationCap className="h-6 w-6" />
+              <span className="hidden sm:inline-block">Student Grade System</span>
+              <span className="sm:hidden">Grades</span>
+            </Link>
+            
+            <div className="flex items-center space-x-2">
+              <Link to="/">
+                <Button 
+                  variant={location.pathname === '/' ? 'default' : 'ghost'}
+                  size="sm"
+                >
+                  Home
+                </Button>
+              </Link>
+              
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={toggleTheme}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-5 w-5" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <main className="flex-1 container py-6 md:py-8">
+        {children}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t py-6 md:py-8">
+        <div className="container text-center text-sm text-muted-foreground">
+          <p>Student Grade Management System</p>
+          <p className="mt-1">Built with React, shadcn/ui, and Tailwind CSS</p>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default Layout;
