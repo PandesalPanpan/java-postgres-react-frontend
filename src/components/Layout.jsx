@@ -95,7 +95,7 @@ const Layout = ({ children }) => {
       {/* Footer */}
       <footer className="border-t py-6 md:py-8">
         <div className="container text-center text-sm text-muted-foreground">
-          <p>Student Grade Management System</p>
+          <p>Group 4 WMS - Student Grade Management System</p>
           <p className="mt-1">Built with React, shadcn/ui, and Tailwind CSS</p>
         </div>
       </footer>

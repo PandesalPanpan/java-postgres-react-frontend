@@ -47,7 +47,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={
         <PublicRoute>
-          <Login />
+          <Layout>
+            <Login />
+          </Layout>
         </PublicRoute>
       } />
       <Route path="/" element={
