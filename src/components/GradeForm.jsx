@@ -27,16 +27,32 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
     }));
   };
 
+  // Valid grade values according to API
+  const validGrades = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
     try {
-      // Convert grade to number
+      // Convert grade to number (can be decimal)
+      const gradeValue = parseFloat(formData.grade);
+      
+      // Validate grade is one of the allowed values
+      if (!validGrades.includes(gradeValue)) {
+        setError(`Invalid grade. Allowed values: ${validGrades.join(', ')}`);
+        setLoading(false);
+        return;
+      }
+
+      // Prepare data with snake_case field names as required by API
       const gradeData = {
-        ...formData,
-        grade: parseInt(formData.grade)
+        subject_name: formData.subject_name,
+        subject_code: formData.subject_code,
+        semester: formData.semester,
+        school_year: formData.school_year,
+        grade: gradeValue
       };
       
       await addSubjectGrade(studentId, gradeData);
@@ -118,21 +134,28 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
             </div>
 
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="grade">Grade (1.0 - 5.0)</Label>
-              <Input
+              <Label htmlFor="grade">Grade</Label>
+              <Select
                 id="grade"
                 name="grade"
-                type="number"
-                min="1.0"
-                max="5.0"
-                step="0.25"
-                placeholder="e.g., 1.5"
                 value={formData.grade}
                 onChange={handleChange}
                 required
-              />
+              >
+                <option value="">Select a grade</option>
+                <option value="1">1 - Excellent</option>
+                <option value="1.25">1.25</option>
+                <option value="1.5">1.5</option>
+                <option value="1.75">1.75</option>
+                <option value="2">2</option>
+                <option value="2.25">2.25</option>
+                <option value="2.5">2.5</option>
+                <option value="2.75">2.75</option>
+                <option value="3">3 - Minimum Passing</option>
+                <option value="5">5 - Failure</option>
+              </Select>
               <p className="text-xs text-muted-foreground">
-                Enter a grade from 1.0 (excellent) to 5.0 (failing). Decimals are supported (e.g., 1.5, 2.25).
+                Allowed values: 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5
               </p>
             </div>
           </div>

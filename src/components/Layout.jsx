@@ -1,14 +1,22 @@
-import { Link, useLocation } from 'react-router-dom';
-import { Moon, Sun, GraduationCap } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Moon, Sun, GraduationCap, LogIn, LogOut } from 'lucide-react';
 import { useTheme } from './theme-provider';
+import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
 
 const Layout = ({ children }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const { isAuthenticated, username, logout } = useAuth();
 
   const toggleTheme = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
   };
 
   return (
@@ -35,6 +43,32 @@ const Layout = ({ children }) => {
                   Home
                 </Button>
               </Link>
+
+              {isAuthenticated ? (
+                <>
+                  <span className="hidden sm:inline text-sm text-muted-foreground px-2">
+                    {username}
+                  </span>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    <span className="hidden sm:inline">Logout</span>
+                  </Button>
+                </>
+              ) : (
+                <Link to="/login">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                  >
+                    <LogIn className="h-4 w-4 mr-2" />
+                    <span className="hidden sm:inline">Login</span>
+                  </Button>
+                </Link>
+              )}
               
               <Button 
                 variant="ghost" 

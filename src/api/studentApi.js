@@ -1,49 +1,110 @@
 import axios from 'axios';
+import { getToken, removeToken } from './authApi';
 
 const API_BASE_URL = 'http://localhost:8080';
 
-const api = axios.create({
+// Create axios instance for public endpoints (no auth required)
+const publicApi = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Student API calls
-export const createStudent = async (fullName) => {
-  const response = await api.post('/api/students', { full_name: fullName });
+// Create axios instance for protected endpoints (auth required)
+const protectedApi = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Add request interceptor to include token for protected endpoints
+protectedApi.interceptors.request.use(
+  (config) => {
+    const token = getToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Add response interceptor to handle 401 errors
+protectedApi.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token is invalid or expired
+      removeToken();
+      // Redirect to login page
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Public endpoints (no authentication required)
+export const getAllStudents = async () => {
+  const response = await publicApi.get('/api/students');
   return response.data;
 };
 
 export const getStudent = async (studentId) => {
-  const response = await api.get(`/api/students/${studentId}`);
+  const response = await publicApi.get(`/api/students/${studentId}`);
+  return response.data;
+};
+
+// Public - No token needed
+// NOTE: This endpoint MUST return the 'id' field for each subject grade
+// in the response for update/delete operations to work.
+// Expected response structure:
+// {
+//   "student": "...",
+//   "subjects": [
+//     {
+//       "id": 1,  // <-- This field is REQUIRED
+//       "subjectName": "...",
+//       "subjectCode": "...",
+//       "semester": "...",
+//       "schoolYear": "...",
+//       "grade": 1.5
+//     }
+//   ]
+// }
+export const getGradeSheet = async (studentId) => {
+  const response = await publicApi.get(`/api/students/${studentId}/grades`);
+  return response.data;
+};
+
+// Protected endpoints (authentication required)
+export const createStudent = async (fullName) => {
+  const response = await protectedApi.post('/api/students', { full_name: fullName });
   return response.data;
 };
 
 export const deleteStudent = async (studentId) => {
-  const response = await api.delete(`/api/students/${studentId}`);
+  const response = await protectedApi.delete(`/api/students/${studentId}`);
   return response.data;
 };
 
 // Subject/Grade API calls
 // Note: Grade scale is 1-5 where 1 is the highest (best) and 5 is the lowest (failing)
 export const addSubjectGrade = async (studentId, gradeData) => {
-  const response = await api.post(`/api/students/${studentId}/subjects`, gradeData);
-  return response.data;
-};
-
-export const getGradeSheet = async (studentId) => {
-  const response = await api.get(`/api/students/${studentId}/grades`);
+  const response = await protectedApi.post(`/api/students/${studentId}/subjects`, gradeData);
   return response.data;
 };
 
 export const updateGrade = async (subjectGradeId, grade) => {
-  const response = await api.patch(`/api/subjects/${subjectGradeId}`, { grade });
+  const response = await protectedApi.patch(`/api/subjects/${subjectGradeId}`, { grade });
   return response.data;
 };
 
 export const deleteSubject = async (subjectGradeId) => {
-  const response = await api.delete(`/api/subjects/${subjectGradeId}`);
+  const response = await protectedApi.delete(`/api/subjects/${subjectGradeId}`);
   return response.data;
 };
 
@@ -78,5 +139,3 @@ export const getGradeColor = (grade) => {
   
   return 'default';
 };
-
-export default api;

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, User, GraduationCap } from 'lucide-react';
 import { getStudent, deleteStudent, getGradeSheet } from '../api/studentApi';
+import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -13,6 +14,7 @@ import GradeForm from './GradeForm';
 const StudentDetail = () => {
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   
   const [student, setStudent] = useState(null);
   const [grades, setGrades] = useState([]);
@@ -47,11 +49,45 @@ const StudentDetail = () => {
                           [];
       }
       
-      // Ensure each grade has an id field (use subjectGradeId if id is missing)
-      normalizedGrades = normalizedGrades.map((grade, index) => ({
-        ...grade,
-        id: grade.id || grade.subjectGradeId || grade.subject_grade_id || index
-      }));
+      // Ensure each grade has an id field
+      // The database has subject_grades.id, so the backend should return it
+      // Try multiple possible field names for the ID (id, subjectGradeId, subject_grade_id, etc.)
+      normalizedGrades = normalizedGrades.map((grade, index) => {
+        // Log the first grade object to debug structure
+        if (index === 0) {
+          console.log('Sample grade object from API:', grade);
+          console.log('All grade object keys:', Object.keys(grade));
+        }
+        
+        // Try all possible ID field names
+        const id = grade.id || 
+                   grade.subjectGradeId || 
+                   grade.subject_grade_id ||
+                   grade.subjectGrade_id ||
+                   grade.subject_gradeId ||
+                   grade.subjectGradeId;
+        
+        if (!id) {
+          console.error('Grade object missing ID field!', grade);
+          console.error('Available fields:', Object.keys(grade));
+          console.error('This will cause update/delete operations to fail.');
+          console.error('The backend GET /api/students/{studentId}/grades endpoint must return the "id" field for each subject grade.');
+          // Don't use temp ID - it will cause 404 errors
+          // The backend needs to include the subject_grades.id in the response
+          throw new Error(
+            `Grade object is missing the required 'id' field. ` +
+            `The backend GET /api/students/${studentId}/grades endpoint must return ` +
+            `the subject grade ID (from subject_grades.id) for each grade in the response. ` +
+            `Without this ID, update and delete operations cannot work. ` +
+            `Available fields: ${Object.keys(grade).join(', ')}`
+          );
+        }
+        
+        return {
+          ...grade,
+          id: id
+        };
+      });
       
       setGrades(normalizedGrades);
     } catch (err) {
@@ -155,16 +191,18 @@ const StudentDetail = () => {
                 </div>
               </div>
             </div>
-            <Button 
-              variant="destructive"
-              size="sm"
-              onClick={() => setShowDeleteConfirm(true)}
-              disabled={deleting}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              <span className="hidden sm:inline">Delete Student</span>
-              <span className="sm:hidden">Delete</span>
-            </Button>
+            {isAuthenticated && (
+              <Button 
+                variant="destructive"
+                size="sm"
+                onClick={() => setShowDeleteConfirm(true)}
+                disabled={deleting}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Delete Student</span>
+                <span className="sm:hidden">Delete</span>
+              </Button>
+            )}
           </div>
         </CardHeader>
       </Card>
@@ -176,25 +214,30 @@ const StudentDetail = () => {
             <div>
               <CardTitle>Grade Sheet</CardTitle>
               <CardDescription>
-                Manage subject grades (1-5 scale, 1 is highest)
+                {isAuthenticated 
+                  ? 'Manage subject grades (1-5 scale, 1 is highest)'
+                  : 'View subject grades (Login required to add/edit/delete)'
+                }
               </CardDescription>
             </div>
-            <Button 
-              onClick={() => setShowAddGrade(!showAddGrade)}
-              size="sm"
-            >
-              {showAddGrade ? (
-                <>
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  Cancel
-                </>
-              ) : (
-                <>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Grade
-                </>
-              )}
-            </Button>
+            {isAuthenticated && (
+              <Button 
+                onClick={() => setShowAddGrade(!showAddGrade)}
+                size="sm"
+              >
+                {showAddGrade ? (
+                  <>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Cancel
+                  </>
+                ) : (
+                  <>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Grade
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>

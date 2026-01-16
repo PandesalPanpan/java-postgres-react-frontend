@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserPlus, Search, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { UserPlus, Search, AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 import { createStudent } from '../api/studentApi';
+import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -9,6 +10,7 @@ import { Button } from './ui/button';
 import { Alert, AlertDescription } from './ui/alert';
 
 const StudentList = () => {
+  const { isAuthenticated } = useAuth();
   const [fullName, setFullName] = useState('');
   const [studentId, setStudentId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -62,45 +64,60 @@ const StudentList = () => {
               Create New Student
             </CardTitle>
             <CardDescription>
-              Add a new student to the system
+              {isAuthenticated 
+                ? 'Add a new student to the system'
+                : 'Login required to create students'
+              }
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {error && (
-              <Alert variant="destructive" className="mb-4">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+            {!isAuthenticated ? (
+              <Alert>
+                <Lock className="h-4 w-4" />
+                <AlertDescription>
+                  You must be logged in to create new students. Please{' '}
+                  <a href="/login" className="underline font-medium">login</a> to continue.
+                </AlertDescription>
               </Alert>
-            )}
-            
-            {success && (
-              <Alert className="mb-4 border-green-500 text-green-700 dark:text-green-400">
-                <CheckCircle2 className="h-4 w-4" />
-                <AlertDescription>{success}</AlertDescription>
-              </Alert>
-            )}
+            ) : (
+              <>
+                {error && (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                
+                {success && (
+                  <Alert className="mb-4 border-green-500 text-green-700 dark:text-green-400">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <AlertDescription>{success}</AlertDescription>
+                  </Alert>
+                )}
 
-            <form onSubmit={handleCreateStudent} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="fullName">Full Name</Label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  placeholder="Enter student's full name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                />
-              </div>
+                <form onSubmit={handleCreateStudent} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName">Full Name</Label>
+                    <Input
+                      id="fullName"
+                      type="text"
+                      placeholder="Enter student's full name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                    />
+                  </div>
 
-              <Button 
-                type="submit" 
-                className="w-full"
-                disabled={loading || !fullName.trim()}
-              >
-                {loading ? 'Creating...' : 'Create Student'}
-              </Button>
-            </form>
+                  <Button 
+                    type="submit" 
+                    className="w-full"
+                    disabled={loading || !fullName.trim()}
+                  >
+                    {loading ? 'Creating...' : 'Create Student'}
+                  </Button>
+                </form>
+              </>
+            )}
           </CardContent>
         </Card>
 

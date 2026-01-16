@@ -1,44 +1,104 @@
 import { useState } from 'react';
 import { Edit2, Trash2, AlertCircle } from 'lucide-react';
 import { updateGrade, deleteSubject, getGradeLabel } from '../api/studentApi';
+import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
+import { Select } from './ui/select';
 import { Alert, AlertDescription } from './ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 
 const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
+  const { isAuthenticated } = useAuth();
   const [editingId, setEditingId] = useState(null);
+  const [editingGrade, setEditingGrade] = useState(null); // Store full grade object
   const [editGrade, setEditGrade] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
+  // Helper to extract ID from grade object
+  // The database has subject_grades.id, so the backend should return it
+  // Try all possible field name variations
+  const getGradeId = (grade) => {
+    if (!grade) return null;
+    
+    return grade.id || 
+           grade.subjectGradeId || 
+           grade.subject_grade_id ||
+           grade.subjectGrade_id ||
+           grade.subject_gradeId;
+  };
+
+  // Helper to check if a grade is being edited
+  const isGradeBeingEdited = (grade) => {
+    const gradeId = getGradeId(grade);
+    return editingId && gradeId && editingId === gradeId;
+  };
+
   const handleEditClick = (grade) => {
-    setEditingId(grade.id);
+    const gradeId = getGradeId(grade);
+    if (!gradeId) {
+      setError('Grade ID not found. Cannot edit this grade.');
+      console.error('Grade object missing ID:', grade);
+      return;
+    }
+    setEditingId(gradeId);
+    setEditingGrade(grade); // Store full grade object
     setEditGrade(grade.grade.toString());
     setError(null);
   };
 
   const handleCancelEdit = () => {
     setEditingId(null);
+    setEditingGrade(null);
     setEditGrade('');
     setError(null);
   };
 
-  const handleUpdateGrade = async (gradeId) => {
+  // Valid grade values according to API
+  const validGrades = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5];
+
+  const handleUpdateGrade = async () => {
+    if (!editingGrade) {
+      setError('Grade information not found. Please try again.');
+      return;
+    }
+
+    const gradeId = getGradeId(editingGrade);
+    if (!gradeId) {
+      setError('Grade ID not found. Cannot update this grade.');
+      console.error('Editing grade missing ID:', editingGrade);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
-      await updateGrade(gradeId, parseFloat(editGrade));
+      const gradeValue = parseFloat(editGrade);
+      
+      // Validate grade is one of the allowed values
+      if (!validGrades.includes(gradeValue)) {
+        setError(`Invalid grade. Allowed values: ${validGrades.join(', ')}`);
+        setLoading(false);
+        return;
+      }
+
+      console.log('Updating grade with ID:', gradeId, 'to value:', gradeValue);
+      await updateGrade(gradeId, gradeValue);
       setEditingId(null);
+      setEditingGrade(null);
       setEditGrade('');
       onGradeUpdated();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update grade');
+      const errorMessage = err.response?.data?.message || 'Failed to update grade';
+      setError(`${errorMessage} (ID: ${gradeId})`);
+      console.error('Update grade error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }
@@ -49,11 +109,14 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     setError(null);
 
     try {
+      console.log('Deleting grade with ID:', gradeId);
       await deleteSubject(gradeId);
       setDeleteConfirm(null);
       onGradeDeleted();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete subject');
+      const errorMessage = err.response?.data?.message || 'Failed to delete subject';
+      setError(`${errorMessage} (ID: ${gradeId})`);
+      console.error('Delete grade error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }
@@ -126,22 +189,28 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                 <Badge variant="outline">{grade.school_year || grade.schoolYear}</Badge>
               </div>
 
-              {editingId === grade.id ? (
+              {isGradeBeingEdited(grade) ? (
                 <div className="space-y-2">
-                  <Input
-                    type="number"
-                    min="1.0"
-                    max="5.0"
-                    step="0.25"
+                  <Select
                     value={editGrade}
                     onChange={(e) => setEditGrade(e.target.value)}
                     disabled={loading}
-                    placeholder="1.0 - 5.0"
-                  />
+                  >
+                    <option value="1">1 - Excellent</option>
+                    <option value="1.25">1.25</option>
+                    <option value="1.5">1.5</option>
+                    <option value="1.75">1.75</option>
+                    <option value="2">2</option>
+                    <option value="2.25">2.25</option>
+                    <option value="2.5">2.5</option>
+                    <option value="2.75">2.75</option>
+                    <option value="3">3 - Minimum Passing</option>
+                    <option value="5">5 - Failure</option>
+                  </Select>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      onClick={() => handleUpdateGrade(grade.id)}
+                      onClick={handleUpdateGrade}
                       disabled={loading}
                       className="flex-1"
                     >
@@ -159,26 +228,28 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleEditClick(grade)}
-                    className="flex-1"
-                  >
-                    <Edit2 className="h-4 w-4 mr-2" />
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => setDeleteConfirm(grade.id)}
-                    className="flex-1"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete
-                  </Button>
-                </div>
+                isAuthenticated && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleEditClick(grade)}
+                      className="flex-1"
+                    >
+                      <Edit2 className="h-4 w-4 mr-2" />
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setDeleteConfirm(getGradeId(grade))}
+                      className="flex-1"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete
+                    </Button>
+                  </div>
+                )
               )}
             </CardContent>
           </Card>
@@ -196,7 +267,9 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                 <TableHead>Semester</TableHead>
                 <TableHead>School Year</TableHead>
                 <TableHead>Grade</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                {isAuthenticated && (
+                  <TableHead className="text-right">Actions</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -209,62 +282,70 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                   <TableCell>{grade.semester}</TableCell>
                   <TableCell>{grade.school_year || grade.schoolYear}</TableCell>
                   <TableCell>
-                    {editingId === grade.id ? (
-                      <Input
-                        type="number"
-                        min="1.0"
-                        max="5.0"
-                        step="0.25"
+                    {isGradeBeingEdited(grade) ? (
+                      <Select
                         value={editGrade}
                         onChange={(e) => setEditGrade(e.target.value)}
                         disabled={loading}
                         className="w-32"
-                        placeholder="1.0 - 5.0"
-                      />
+                      >
+                        <option value="1">1 - Excellent</option>
+                        <option value="1.25">1.25</option>
+                        <option value="1.5">1.5</option>
+                        <option value="1.75">1.75</option>
+                        <option value="2">2</option>
+                        <option value="2.25">2.25</option>
+                        <option value="2.5">2.5</option>
+                        <option value="2.75">2.75</option>
+                        <option value="3">3 - Minimum Passing</option>
+                        <option value="5">5 - Failure</option>
+                      </Select>
                     ) : (
                       <Badge className={getGradeColor(grade.grade)}>
                         {grade.grade} - {getGradeLabel(grade.grade)}
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
-                    {editingId === grade.id ? (
-                      <div className="flex gap-2 justify-end">
-                        <Button
-                          size="sm"
-                          onClick={() => handleUpdateGrade(grade.id)}
-                          disabled={loading}
-                        >
-                          {loading ? 'Saving...' : 'Save'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={handleCancelEdit}
-                          disabled={loading}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex gap-2 justify-end">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleEditClick(grade)}
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setDeleteConfirm(grade.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    )}
-                  </TableCell>
+                  {isAuthenticated && (
+                    <TableCell className="text-right">
+                      {isGradeBeingEdited(grade) ? (
+                        <div className="flex gap-2 justify-end">
+                          <Button
+                            size="sm"
+                            onClick={handleUpdateGrade}
+                            disabled={loading}
+                          >
+                            {loading ? 'Saving...' : 'Save'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleCancelEdit}
+                            disabled={loading}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2 justify-end">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleEditClick(grade)}
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeleteConfirm(getGradeId(grade))}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
