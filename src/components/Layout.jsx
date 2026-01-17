@@ -61,7 +61,7 @@ const Layout = ({ children }) => {
               ) : (
                 <Link to="/login">
                   <Button 
-                    variant="ghost" 
+                    variant={location.pathname === '/login' ? 'default' : 'ghost'} 
                     size="sm"
                   >
                     <LogIn className="h-4 w-4 mr-2" />

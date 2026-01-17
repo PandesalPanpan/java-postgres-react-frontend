@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { getToken, removeToken } from './authApi';
-
-const API_BASE_URL = 'http://localhost:8080';
+import { API_BASE_URL } from '../lib/config';
 
 // Create axios instance for public endpoints (no auth required)
 const publicApi = axios.create({

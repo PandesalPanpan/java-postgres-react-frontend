@@ -10,6 +10,7 @@ import { Button } from './ui/button';
 import { Alert, AlertDescription } from './ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Badge } from './ui/badge';
+import { Link } from 'react-router-dom';
 
 const StudentList = () => {
   const { isAuthenticated } = useAuth();
@@ -154,7 +155,7 @@ const StudentList = () => {
                 <Lock className="h-4 w-4" />
                 <AlertDescription>
                   You must be logged in to create new students. Please{' '}
-                  <a href="/login" className="underline font-medium">login</a> to continue.
+                  <Link to="/login" className="underline font-medium">login</Link> to continue.
                 </AlertDescription>
               </Alert>
             ) : (
