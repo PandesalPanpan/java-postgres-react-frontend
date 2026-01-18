@@ -43,7 +43,6 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     const gradeId = getGradeId(grade);
     if (!gradeId) {
       setError('Grade ID not found. Cannot edit this grade.');
-      console.error('Grade object missing ID:', grade);
       return;
     }
     setEditingId(gradeId);
@@ -71,7 +70,6 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     const gradeId = getGradeId(editingGrade);
     if (!gradeId) {
       setError('Grade ID not found. Cannot update this grade.');
-      console.error('Editing grade missing ID:', editingGrade);
       setLoading(false);
       return;
     }
@@ -89,7 +87,6 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
         return;
       }
 
-      console.log('Updating grade with ID:', gradeId, 'to value:', gradeValue);
       await updateGrade(gradeId, gradeValue);
       setEditingId(null);
       setEditingGrade(null);
@@ -98,7 +95,6 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Failed to update grade';
       setError(`${errorMessage} (ID: ${gradeId})`);
-      console.error('Update grade error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }
@@ -109,14 +105,12 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     setError(null);
 
     try {
-      console.log('Deleting grade with ID:', gradeId);
       await deleteSubject(gradeId);
       setDeleteConfirm(null);
       onGradeDeleted();
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Failed to delete subject';
       setError(`${errorMessage} (ID: ${gradeId})`);
-      console.error('Delete grade error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }

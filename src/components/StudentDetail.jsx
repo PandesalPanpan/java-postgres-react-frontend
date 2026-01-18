@@ -52,13 +52,7 @@ const StudentDetail = () => {
       // Ensure each grade has an id field
       // The database has subject_grades.id, so the backend should return it
       // Try multiple possible field names for the ID (id, subjectGradeId, subject_grade_id, etc.)
-      normalizedGrades = normalizedGrades.map((grade, index) => {
-        // Log the first grade object to debug structure
-        if (index === 0) {
-          console.log('Sample grade object from API:', grade);
-          console.log('All grade object keys:', Object.keys(grade));
-        }
-        
+      normalizedGrades = normalizedGrades.map((grade) => {
         // Try all possible ID field names
         const id = grade.id || 
                    grade.subjectGradeId || 
@@ -68,10 +62,6 @@ const StudentDetail = () => {
                    grade.subjectGradeId;
         
         if (!id) {
-          console.error('Grade object missing ID field!', grade);
-          console.error('Available fields:', Object.keys(grade));
-          console.error('This will cause update/delete operations to fail.');
-          console.error('The backend GET /api/students/{studentId}/grades endpoint must return the "id" field for each subject grade.');
           // Don't use temp ID - it will cause 404 errors
           // The backend needs to include the subject_grades.id in the response
           throw new Error(

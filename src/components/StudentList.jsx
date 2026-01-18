@@ -101,7 +101,6 @@ const StudentList = () => {
         
         setStudents(studentsWithAverages);
       } catch (err) {
-        console.error('Failed to fetch students:', err);
         setStudents([]);
       } finally {
         setStudentsLoading(false);
