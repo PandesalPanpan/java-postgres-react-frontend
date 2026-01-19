@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserPlus, Search, AlertCircle, CheckCircle2, Lock, Users, GraduationCap } from 'lucide-react';
-import { createStudent, getAllStudents, getGradeSheet } from '../api/studentApi';
+import { createStudent, getAllStudents } from '../api/studentApi';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
@@ -47,59 +47,15 @@ const StudentList = () => {
     }
   };
 
-  // Calculate average grade from grade sheet data
-  const calculateAverage = (gradesData) => {
-    if (!gradesData) return null;
-    
-    let subjects = [];
-    if (Array.isArray(gradesData)) {
-      subjects = gradesData;
-    } else if (gradesData && typeof gradesData === 'object') {
-      subjects = gradesData.subjects || gradesData.grades || [];
-    }
-    
-    if (!subjects || subjects.length === 0) return null;
-    
-    const sum = subjects.reduce((acc, subject) => {
-      const grade = parseFloat(subject.grade);
-      return acc + (isNaN(grade) ? 0 : grade);
-    }, 0);
-    
-    return (sum / subjects.length).toFixed(2);
-  };
-
-  // Fetch all students with their averages
+  // Fetch all students with their averages (now included in API response)
   useEffect(() => {
-    const fetchStudentsWithAverages = async () => {
+    const fetchStudents = async () => {
       setStudentsLoading(true);
       try {
+        // Backend now includes average and subjectCount in the response
+        // This eliminates the N+1 query problem
         const studentsList = await getAllStudents();
-        
-        // Fetch grades for all students in parallel
-        const studentsWithAverages = await Promise.all(
-          studentsList.map(async (student) => {
-            try {
-              const gradesData = await getGradeSheet(student.id);
-              const average = calculateAverage(gradesData);
-              return {
-                ...student,
-                average: average ? parseFloat(average) : null,
-                subjectCount: Array.isArray(gradesData?.subjects) 
-                  ? gradesData.subjects.length 
-                  : (Array.isArray(gradesData) ? gradesData.length : 0)
-              };
-            } catch (err) {
-              // If grades can't be fetched, just return student without average
-              return {
-                ...student,
-                average: null,
-                subjectCount: 0
-              };
-            }
-          })
-        );
-        
-        setStudents(studentsWithAverages);
+        setStudents(studentsList);
       } catch (err) {
         setStudents([]);
       } finally {
@@ -107,16 +63,20 @@ const StudentList = () => {
       }
     };
 
-    fetchStudentsWithAverages();
+    fetchStudents();
   }, [success]); // Refetch when a new student is created
 
   const getAverageColor = (average) => {
-    if (average === null) return 'default';
-    if (average >= 1.0 && average < 1.5) return 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20';
-    if (average >= 1.5 && average < 2.5) return 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20';
-    if (average >= 2.5 && average < 3.5) return 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/20';
-    if (average >= 3.5 && average < 4.5) return 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20';
-    if (average >= 4.5 && average <= 5.0) return 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20';
+    if (average === null || average === undefined) return 'default';
+    // Ensure average is a number for comparison
+    const numAverage = typeof average === 'number' ? average : parseFloat(average);
+    if (isNaN(numAverage)) return 'default';
+    
+    if (numAverage >= 1.0 && numAverage < 1.5) return 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20';
+    if (numAverage >= 1.5 && numAverage < 2.5) return 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20';
+    if (numAverage >= 2.5 && numAverage < 3.5) return 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/20';
+    if (numAverage >= 3.5 && numAverage < 4.5) return 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20';
+    if (numAverage >= 4.5 && numAverage <= 5.0) return 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20';
     return 'default';
   };
 
@@ -280,14 +240,16 @@ const StudentList = () => {
                           <div className="flex gap-2 mt-2">
                             <Badge variant="outline" className="text-xs">
                               <GraduationCap className="h-3 w-3 mr-1" />
-                              {student.subjectCount || 0} subject{student.subjectCount !== 1 ? 's' : ''}
+                              {student.subjectCount ?? 0} subject{(student.subjectCount ?? 0) !== 1 ? 's' : ''}
                             </Badge>
                           </div>
                         </div>
                         <div className="text-right">
-                          {student.average !== null ? (
+                          {student.average !== null && student.average !== undefined ? (
                             <Badge className={getAverageColor(student.average)}>
-                              {student.average.toFixed(2)}
+                              {typeof student.average === 'number' 
+                                ? student.average.toFixed(2) 
+                                : parseFloat(student.average).toFixed(2)}
                             </Badge>
                           ) : (
                             <Badge variant="outline">No grades</Badge>
@@ -323,13 +285,15 @@ const StudentList = () => {
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">
-                            {student.subjectCount || 0} subject{student.subjectCount !== 1 ? 's' : ''}
+                            {student.subjectCount ?? 0} subject{(student.subjectCount ?? 0) !== 1 ? 's' : ''}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          {student.average !== null ? (
+                          {student.average !== null && student.average !== undefined ? (
                             <Badge className={getAverageColor(student.average)}>
-                              {student.average.toFixed(2)}
+                              {typeof student.average === 'number' 
+                                ? student.average.toFixed(2) 
+                                : parseFloat(student.average).toFixed(2)}
                             </Badge>
                           ) : (
                             <Badge variant="outline">No grades</Badge>
