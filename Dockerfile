@@ -1,8 +1,8 @@
 # Stage 1: Build the React app
 FROM node:25-alpine AS build
 WORKDIR /app
-
-ARG VITE_API_BASE_URL=https://wmsapi.marticio.rocks
+# https://wmsapi.marticio.rocks
+ARG VITE_API_BASE_URL=http://localhost:8080
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 # Leverage caching by installing dependencies first

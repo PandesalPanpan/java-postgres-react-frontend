@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from './ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Badge } from './ui/badge';
 import { Link } from 'react-router-dom';
+import { formatStudentId } from '../lib/utils';
 
 const StudentList = () => {
   const { isAuthenticated } = useAuth();
@@ -31,7 +32,8 @@ const StudentList = () => {
 
     try {
       const response = await createStudent(fullName);
-      setSuccess(`Student created successfully! ID: ${response.student_id || response.id}`);
+      const displayStudentId = response?.studentId ? formatStudentId(response.studentId) : (response?.student_id || response?.id);
+      setSuccess(`Student created successfully! Student ID: ${displayStudentId}`);
       setFullName('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create student');
@@ -43,7 +45,8 @@ const StudentList = () => {
   const handleViewStudent = (e) => {
     e.preventDefault();
     if (studentId.trim()) {
-      navigate(`/student/${studentId}`);
+      // Navigate using formatted student ID (user can enter with or without dashes)
+      navigate(`/student/${studentId.trim()}`);
     }
   };
 
@@ -167,7 +170,7 @@ const StudentList = () => {
               View Student Record
             </CardTitle>
             <CardDescription>
-              Look up a student by their ID
+              Look up a student by their numeric ID
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -176,14 +179,14 @@ const StudentList = () => {
                 <Label htmlFor="studentId">Student ID</Label>
                 <Input
                   id="studentId"
-                  type="number"
-                  placeholder="Enter student ID"
+                  type="text"
+                  placeholder="Enter Student ID (e.g., 2026-00001-MN-0 or 202600001MN0)"
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Enter the student ID to view their details and grades
+                  Enter the Student ID (with or without dashes) to view student details and grades.
                 </p>
               </div>
 
@@ -230,13 +233,17 @@ const StudentList = () => {
             <div className="overflow-x-auto">
               {/* Mobile Card View */}
               <div className="space-y-3 md:hidden">
-                {students.map((student) => (
-                  <Card key={student.id} className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => navigate(`/student/${student.id}`)}>
+                {students.map((student) => {
+                  const formattedId = formatStudentId(student.studentId) || student.studentId || student.id;
+                  return (
+                  <Card key={student.id} className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => navigate(`/student/${formattedId}`)}>
                     <CardContent className="pt-4">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <h3 className="font-semibold text-lg">{student.fullName || student.full_name}</h3>
-                          <p className="text-sm text-muted-foreground">ID: {student.id}</p>
+                          <p className="text-sm text-muted-foreground">
+                            Student ID: {formatStudentId(student.studentId) || student.id}
+                          </p>
                           <div className="flex gap-2 mt-2">
                             <Badge variant="outline" className="text-xs">
                               <GraduationCap className="h-3 w-3 mr-1" />
@@ -258,7 +265,8 @@ const StudentList = () => {
                       </div>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop Table View */}
@@ -266,41 +274,46 @@ const StudentList = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>ID</TableHead>
+                      <TableHead>Student ID</TableHead>
                       <TableHead>Full Name</TableHead>
                       <TableHead>Subjects</TableHead>
                       <TableHead className="text-right">Average Grade</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {students.map((student) => (
-                      <TableRow 
-                        key={student.id} 
-                        className="cursor-pointer hover:bg-accent/50 transition-colors"
-                        onClick={() => navigate(`/student/${student.id}`)}
-                      >
-                        <TableCell className="font-medium">{student.id}</TableCell>
-                        <TableCell className="font-medium">
-                          {student.fullName || student.full_name}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">
-                            {student.subjectCount ?? 0} subject{(student.subjectCount ?? 0) !== 1 ? 's' : ''}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {student.average !== null && student.average !== undefined ? (
-                            <Badge className={getAverageColor(student.average)}>
-                              {typeof student.average === 'number' 
-                                ? student.average.toFixed(2) 
-                                : parseFloat(student.average).toFixed(2)}
+                    {students.map((student) => {
+                      const formattedId = formatStudentId(student.studentId) || student.studentId || student.id;
+                      return (
+                        <TableRow 
+                          key={student.id} 
+                          className="cursor-pointer hover:bg-accent/50 transition-colors"
+                          onClick={() => navigate(`/student/${formattedId}`)}
+                        >
+                          <TableCell className="font-medium">
+                            {formatStudentId(student.studentId) || student.id}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {student.fullName || student.full_name}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">
+                              {student.subjectCount ?? 0} subject{(student.subjectCount ?? 0) !== 1 ? 's' : ''}
                             </Badge>
-                          ) : (
-                            <Badge variant="outline">No grades</Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {student.average !== null && student.average !== undefined ? (
+                              <Badge className={getAverageColor(student.average)}>
+                                {typeof student.average === 'number' 
+                                  ? student.average.toFixed(2) 
+                                  : parseFloat(student.average).toFixed(2)}
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline">No grades</Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>

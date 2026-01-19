@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, User, GraduationCap } from 'lucide-react';
-import { getStudent, deleteStudent, getGradeSheet } from '../api/studentApi';
+import { getStudentByFormattedId, deleteStudent, getGradeSheet } from '../api/studentApi';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from './ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import GradeSheet from './GradeSheet';
 import GradeForm from './GradeForm';
+import { formatStudentId } from '../lib/utils';
 
 const StudentDetail = () => {
   const { studentId } = useParams();
@@ -29,10 +30,12 @@ const StudentDetail = () => {
     setError(null);
     
     try {
-      const [studentData, gradesData] = await Promise.all([
-        getStudent(studentId),
-        getGradeSheet(studentId)
-      ]);
+      // Use formatted student ID endpoint to get student data
+      const studentData = await getStudentByFormattedId(studentId);
+      
+      // Get grades using numeric ID (from student data)
+      const numericId = studentData.id;
+      const gradesData = await getGradeSheet(numericId);
       
       setStudent(studentData);
       // Normalize grades into an array - API returns {student: '...', subjects: [...]}
@@ -66,7 +69,7 @@ const StudentDetail = () => {
           // The backend needs to include the subject_grades.id in the response
           throw new Error(
             `Grade object is missing the required 'id' field. ` +
-            `The backend GET /api/students/${studentId}/grades endpoint must return ` +
+            `The backend GET /api/students/${numericId}/grades endpoint must return ` +
             `the subject grade ID (from subject_grades.id) for each grade in the response. ` +
             `Without this ID, update and delete operations cannot work. ` +
             `Available fields: ${Object.keys(grade).join(', ')}`
@@ -94,7 +97,12 @@ const StudentDetail = () => {
   const handleDeleteStudent = async () => {
     setDeleting(true);
     try {
-      await deleteStudent(studentId);
+      // Use numeric ID for delete operation
+      const numericId = student?.id;
+      if (!numericId) {
+        throw new Error('Student ID not available');
+      }
+      await deleteStudent(numericId);
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete student');
@@ -168,7 +176,7 @@ const StudentDetail = () => {
                   {student?.full_name || student?.fullName}
                 </CardTitle>
                 <CardDescription className="text-base mt-1">
-                  Student ID: {studentId}
+                  Student ID: {formatStudentId(student?.studentId) || 'N/A'}
                 </CardDescription>
                 <div className="flex flex-wrap gap-2 mt-3">
                   <Badge variant="outline" className="text-sm">
@@ -234,7 +242,7 @@ const StudentDetail = () => {
           {showAddGrade && (
             <div className="mb-6">
               <GradeForm 
-                studentId={studentId}
+                studentId={student?.id}
                 onGradeAdded={handleGradeAdded}
                 onCancel={() => setShowAddGrade(false)}
               />
@@ -264,7 +272,7 @@ const StudentDetail = () => {
               {student?.full_name || student?.fullName}
             </p>
             <p className="text-sm text-muted-foreground text-center">
-              ID: {studentId} • {grades.length} subject(s)
+              Student ID: {formatStudentId(student?.studentId) || 'N/A'} • {grades.length} subject(s)
             </p>
           </div>
           <DialogFooter>

@@ -57,6 +57,12 @@ export const getStudent = async (studentId) => {
   return response.data;
 };
 
+// Get student by formatted student ID (accepts both formats: with or without dashes)
+export const getStudentByFormattedId = async (formattedStudentId) => {
+  const response = await publicApi.get(`/api/students/student-id/${formattedStudentId}`);
+  return response.data;
+};
+
 // Public - No token needed
 // NOTE: This endpoint MUST return the 'id' field for each subject grade
 // in the response for update/delete operations to work.

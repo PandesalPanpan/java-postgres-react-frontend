@@ -8,4 +8,4 @@
 
 // Get API base URL from environment variable with fallback
 // IMPORTANT: Vite requires VITE_ prefix for client-side access
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://wmsapi.marticio.rocks';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
