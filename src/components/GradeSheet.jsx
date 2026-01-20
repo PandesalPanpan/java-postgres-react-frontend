@@ -142,6 +142,38 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     return 'bg-gray-500/10 text-gray-700 dark:text-gray-400 border-gray-500/20';
   };
 
+  // Group grades by semester and school year
+  const groupGradesBySemesterAndYear = (grades) => {
+    const grouped = {};
+    
+    grades.forEach((grade) => {
+      const semester = grade.semester || 'Unknown';
+      const schoolYear = grade.school_year || grade.schoolYear || 'Unknown';
+      const key = `${semester}-${schoolYear}`;
+      
+      if (!grouped[key]) {
+        grouped[key] = {
+          semester,
+          schoolYear,
+          grades: []
+        };
+      }
+      
+      grouped[key].grades.push(grade);
+    });
+    
+    // Convert to array and sort by school year (descending) then semester
+    return Object.values(grouped).sort((a, b) => {
+      // Sort by school year first (descending - newest first)
+      if (a.schoolYear !== b.schoolYear) {
+        return b.schoolYear.localeCompare(a.schoolYear);
+      }
+      // Then by semester (1st, 2nd, Summer)
+      const semesterOrder = { '1st': 1, '2nd': 2, 'Summer': 3 };
+      return (semesterOrder[a.semester] || 99) - (semesterOrder[b.semester] || 99);
+    });
+  };
+
   if (grades.length === 0) {
     return (
       <Alert>
@@ -153,8 +185,10 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     );
   }
 
+  const groupedGrades = groupGradesBySemesterAndYear(grades);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -163,8 +197,18 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
       )}
 
       {/* Mobile Card View */}
-      <div className="space-y-3 md:hidden">
-        {grades.map((grade) => (
+      <div className="space-y-6 md:hidden">
+        {groupedGrades.map((group, groupIndex) => (
+          <div key={`${group.semester}-${group.schoolYear}-${groupIndex}`} className="space-y-3">
+            <div className="flex items-center gap-2 px-2">
+              <h3 className="text-lg font-semibold">
+                {group.semester} Semester, {group.schoolYear}
+              </h3>
+              <Badge variant="outline" className="text-xs">
+                {group.grades.length} subject{group.grades.length !== 1 ? 's' : ''}
+              </Badge>
+            </div>
+            {group.grades.map((grade) => (
           <Card key={grade.id}>
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
@@ -263,111 +307,123 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
               )}
             </CardContent>
           </Card>
+            ))}
+          </div>
         ))}
       </div>
 
       {/* Desktop Table View */}
-      <div className="hidden md:block">
-        <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Subject Name</TableHead>
-                <TableHead>Subject Code</TableHead>
-                <TableHead>Semester</TableHead>
-                <TableHead>School Year</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Grade</TableHead>
-                {isAuthenticated && (
-                  <TableHead className="text-right">Actions</TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {grades.map((grade) => (
-                <TableRow key={grade.id}>
-                  <TableCell className="font-medium">
-                    {grade.subject_name || grade.subjectName}
-                  </TableCell>
-                  <TableCell>{grade.subject_code || grade.subjectCode}</TableCell>
-                  <TableCell>{grade.semester}</TableCell>
-                  <TableCell>{grade.school_year || grade.schoolYear}</TableCell>
-                  <TableCell>
-                    {grade.teacherName || <span className="text-muted-foreground">No teacher</span>}
-                  </TableCell>
-                  <TableCell>
-                    {isGradeBeingEdited(grade) ? (
-                      <Select
-                        value={editGrade}
-                        onChange={(e) => setEditGrade(e.target.value)}
-                        disabled={loading}
-                        className="w-32"
-                      >
-                        <option value="">Ungraded</option>
-                        <option value="1">1 - Excellent</option>
-                        <option value="1.25">1.25</option>
-                        <option value="1.5">1.5</option>
-                        <option value="1.75">1.75</option>
-                        <option value="2">2</option>
-                        <option value="2.25">2.25</option>
-                        <option value="2.5">2.5</option>
-                        <option value="2.75">2.75</option>
-                        <option value="3">3 - Minimum Passing</option>
-                        <option value="5">5 - Failure</option>
-                      </Select>
-                    ) : grade.grade !== null && grade.grade !== undefined ? (
-                      <Badge className={getGradeColor(grade.grade)}>
-                        {grade.grade} - {getGradeLabel(grade.grade)}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline">Ungraded</Badge>
+      <div className="hidden md:block space-y-6">
+        {groupedGrades.map((group, groupIndex) => (
+          <Card key={`${group.semester}-${group.schoolYear}-${groupIndex}`}>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>
+                  {group.semester} Semester, {group.schoolYear}
+                </CardTitle>
+                <Badge variant="outline">
+                  {group.grades.length} subject{group.grades.length !== 1 ? 's' : ''}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Subject Name</TableHead>
+                    <TableHead>Subject Code</TableHead>
+                    <TableHead>Teacher</TableHead>
+                    <TableHead>Grade</TableHead>
+                    {isAuthenticated && (
+                      <TableHead className="text-right">Actions</TableHead>
                     )}
-                  </TableCell>
-                  {isAuthenticated && (
-                    <TableCell className="text-right">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {group.grades.map((grade) => (
+                <TableRow key={grade.id}>
+                    <TableCell className="font-medium">
+                      {grade.subject_name || grade.subjectName}
+                    </TableCell>
+                    <TableCell>{grade.subject_code || grade.subjectCode}</TableCell>
+                    <TableCell>
+                      {grade.teacherName || <span className="text-muted-foreground">No teacher</span>}
+                    </TableCell>
+                    <TableCell>
                       {isGradeBeingEdited(grade) ? (
-                        <div className="flex gap-2 justify-end">
-                          <Button
-                            size="sm"
-                            onClick={handleUpdateGrade}
-                            disabled={loading}
-                          >
-                            {loading ? 'Saving...' : 'Save'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={handleCancelEdit}
-                            disabled={loading}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
+                        <Select
+                          value={editGrade}
+                          onChange={(e) => setEditGrade(e.target.value)}
+                          disabled={loading}
+                          className="w-32"
+                        >
+                          <option value="">Ungraded</option>
+                          <option value="1">1 - Excellent</option>
+                          <option value="1.25">1.25</option>
+                          <option value="1.5">1.5</option>
+                          <option value="1.75">1.75</option>
+                          <option value="2">2</option>
+                          <option value="2.25">2.25</option>
+                          <option value="2.5">2.5</option>
+                          <option value="2.75">2.75</option>
+                          <option value="3">3 - Minimum Passing</option>
+                          <option value="5">5 - Failure</option>
+                        </Select>
+                      ) : grade.grade !== null && grade.grade !== undefined ? (
+                        <Badge className={getGradeColor(grade.grade)}>
+                          {grade.grade} - {getGradeLabel(grade.grade)}
+                        </Badge>
                       ) : (
-                        <div className="flex gap-2 justify-end">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleEditClick(grade)}
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setDeleteConfirm(getGradeId(grade))}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <Badge variant="outline">Ungraded</Badge>
                       )}
                     </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+                    {isAuthenticated && (
+                      <TableCell className="text-right">
+                        {isGradeBeingEdited(grade) ? (
+                          <div className="flex gap-2 justify-end">
+                            <Button
+                              size="sm"
+                              onClick={handleUpdateGrade}
+                              disabled={loading}
+                            >
+                              {loading ? 'Saving...' : 'Save'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={handleCancelEdit}
+                              disabled={loading}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2 justify-end">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleEditClick(grade)}
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDeleteConfirm(getGradeId(grade))}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Delete Confirmation Dialog */}

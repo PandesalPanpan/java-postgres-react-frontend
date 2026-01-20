@@ -8,6 +8,7 @@ import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Alert, AlertDescription } from './ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { Badge } from './ui/badge';
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
@@ -196,7 +197,12 @@ const TeacherList = () => {
                           <h3 className="font-semibold text-lg">
                             {teacher.fullName || teacher.full_name}
                           </h3>
-                          <p className="text-sm text-muted-foreground">ID: {teacher.id}</p>
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            <p className="text-sm text-muted-foreground">ID: {teacher.id}</p>
+                            <Badge variant="outline" className="text-xs">
+                              {teacher.studentCount ?? 0} student{(teacher.studentCount ?? 0) !== 1 ? 's' : ''}
+                            </Badge>
+                          </div>
                         </div>
                         {isAuthenticated && (
                           <Button
@@ -220,6 +226,7 @@ const TeacherList = () => {
                     <TableRow>
                       <TableHead>ID</TableHead>
                       <TableHead>Full Name</TableHead>
+                      <TableHead>Students</TableHead>
                       {isAuthenticated && (
                         <TableHead className="text-right">Actions</TableHead>
                       )}
@@ -231,6 +238,11 @@ const TeacherList = () => {
                         <TableCell className="font-medium">{teacher.id}</TableCell>
                         <TableCell className="font-medium">
                           {teacher.fullName || teacher.full_name}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {teacher.studentCount ?? 0} student{(teacher.studentCount ?? 0) !== 1 ? 's' : ''}
+                          </Badge>
                         </TableCell>
                         {isAuthenticated && (
                           <TableCell className="text-right">
@@ -267,9 +279,16 @@ const TeacherList = () => {
             <p className="font-semibold text-center">
               {getTeacherToDelete()?.fullName || getTeacherToDelete()?.full_name}
             </p>
-            <p className="text-sm text-muted-foreground text-center">
-              ID: {showDeleteConfirm}
-            </p>
+            <div className="flex flex-col items-center gap-2 mt-2">
+              <p className="text-sm text-muted-foreground text-center">
+                ID: {showDeleteConfirm}
+              </p>
+              {getTeacherToDelete()?.studentCount !== undefined && (
+                <Badge variant="outline" className="text-xs">
+                  {getTeacherToDelete()?.studentCount ?? 0} student{(getTeacherToDelete()?.studentCount ?? 0) !== 1 ? 's' : ''} assigned
+                </Badge>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button 
