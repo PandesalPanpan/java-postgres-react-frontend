@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { addSubjectGrade } from '../api/studentApi';
+import { Link } from 'react-router-dom';
+import { addSubjectGrade, getAllTeachers } from '../api/studentApi';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -14,10 +15,50 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
     subject_code: '',
     semester: '1st',
     school_year: '2025-2026',
-    grade: '1'
+    teacher_id: '',
+    grade: ''
   });
+  const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [loadingTeachers, setLoadingTeachers] = useState(true);
+  const [teachersError, setTeachersError] = useState(null);
+
+  // Load teachers on component mount
+  useEffect(() => {
+    const fetchTeachers = async () => {
+      try {
+        const teachersList = await getAllTeachers();
+        // Handle both array and object responses
+        if (Array.isArray(teachersList)) {
+          setTeachers(teachersList);
+        } else if (teachersList && Array.isArray(teachersList.data)) {
+          setTeachers(teachersList.data);
+        } else {
+          console.warn('Unexpected teachers response format:', teachersList);
+          setTeachers([]);
+        }
+      } catch (err) {
+        console.error('Failed to load teachers:', err);
+        console.error('Error details:', {
+          status: err.response?.status,
+          statusText: err.response?.statusText,
+          data: err.response?.data,
+          message: err.message,
+          config: err.config
+        });
+        // Show error but continue - teacher selection will be optional
+        const errorMsg = err.response?.status === 403 
+          ? 'Teachers endpoint requires authentication. Please log in to view teachers.'
+          : `Failed to load teachers: ${err.response?.data?.message || err.message}. You can still add a subject without selecting a teacher.`;
+        setTeachersError(errorMsg);
+        setTeachers([]);
+      } finally {
+        setLoadingTeachers(false);
+      }
+    };
+    fetchTeachers();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -27,7 +68,7 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
     }));
   };
 
-  // Valid grade values according to API
+  // Valid grade values according to API (grade is optional - can be null for ungraded)
   const validGrades = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5];
 
   const handleSubmit = async (e) => {
@@ -36,14 +77,17 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
     setError(null);
 
     try {
-      // Convert grade to number (can be decimal)
-      const gradeValue = parseFloat(formData.grade);
-      
-      // Validate grade is one of the allowed values
-      if (!validGrades.includes(gradeValue)) {
-        setError(`Invalid grade. Allowed values: ${validGrades.join(', ')}`);
-        setLoading(false);
-        return;
+      // Grade is optional - can be null for ungraded subjects
+      let gradeValue = null;
+      if (formData.grade && formData.grade.trim() !== '') {
+        gradeValue = parseFloat(formData.grade);
+        
+        // Validate grade is one of the allowed values
+        if (isNaN(gradeValue) || !validGrades.includes(gradeValue)) {
+          setError(`Invalid grade. Allowed values: ${validGrades.join(', ')} or leave empty for ungraded`);
+          setLoading(false);
+          return;
+        }
       }
 
       // Prepare data with snake_case field names as required by API
@@ -52,8 +96,17 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
         subject_code: formData.subject_code,
         semester: formData.semester,
         school_year: formData.school_year,
-        grade: gradeValue
       };
+
+      // Add teacher_id if selected (optional)
+      if (formData.teacher_id && formData.teacher_id !== '') {
+        gradeData.teacher_id = parseInt(formData.teacher_id);
+      }
+
+      // Add grade if provided (optional - can be null for ungraded)
+      if (gradeValue !== null) {
+        gradeData.grade = gradeValue;
+      }
       
       await addSubjectGrade(studentId, gradeData);
       onGradeAdded();
@@ -81,6 +134,12 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {teachersError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{teachersError}</AlertDescription>
+            </Alert>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="subject_name">Subject Name</Label>
@@ -133,16 +192,45 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
               />
             </div>
 
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="grade">Grade</Label>
+            <div className="space-y-2">
+              <Label htmlFor="teacher_id">Teacher (Optional)</Label>
+              <Select
+                id="teacher_id"
+                name="teacher_id"
+                value={formData.teacher_id}
+                onChange={handleChange}
+                disabled={loadingTeachers}
+              >
+                <option value="">No teacher assigned</option>
+                {teachers.length > 0 ? (
+                  teachers.map((teacher) => (
+                    <option key={teacher.id} value={teacher.id}>
+                      {teacher.fullName || teacher.full_name}
+                    </option>
+                  ))
+                ) : (
+                  !loadingTeachers && <option value="" disabled>No teachers available</option>
+                )}
+              </Select>
+              {loadingTeachers && (
+                <p className="text-xs text-muted-foreground">Loading teachers...</p>
+              )}
+              {!loadingTeachers && teachers.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  No teachers found. <Link to="/teachers" className="underline">Create a teacher</Link> first.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="grade">Grade (Optional - Leave empty for ungraded)</Label>
               <Select
                 id="grade"
                 name="grade"
                 value={formData.grade}
                 onChange={handleChange}
-                required
               >
-                <option value="">Select a grade</option>
+                <option value="">Ungraded</option>
                 <option value="1">1 - Excellent</option>
                 <option value="1.25">1.25</option>
                 <option value="1.5">1.5</option>
@@ -155,7 +243,7 @@ const GradeForm = ({ studentId, onGradeAdded, onCancel }) => {
                 <option value="5">5 - Failure</option>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Allowed values: 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5
+                Allowed values: 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 5 (or leave empty for ungraded)
               </p>
             </div>
           </div>

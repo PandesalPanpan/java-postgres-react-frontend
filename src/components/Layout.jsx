@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Moon, Sun, GraduationCap, LogIn, LogOut } from 'lucide-react';
+import { Moon, Sun, GraduationCap, LogIn, LogOut, Users } from 'lucide-react';
 import { useTheme } from './theme-provider';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
@@ -41,6 +41,15 @@ const Layout = ({ children }) => {
                   size="sm"
                 >
                   Home
+                </Button>
+              </Link>
+              <Link to="/teachers">
+                <Button 
+                  variant={location.pathname === '/teachers' ? 'default' : 'ghost'}
+                  size="sm"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  <span className="hidden sm:inline">Teachers</span>
                 </Button>
               </Link>
 

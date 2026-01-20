@@ -5,6 +5,7 @@ import Layout from './components/Layout';
 import Login from './components/Login';
 import StudentList from './components/StudentList';
 import StudentDetail from './components/StudentDetail';
+import TeacherList from './components/TeacherList';
 
 // Protected Route component
 const ProtectedRoute = ({ children }) => {
@@ -60,6 +61,11 @@ function AppRoutes() {
       <Route path="/student/:studentId" element={
         <Layout>
           <StudentDetail />
+        </Layout>
+      } />
+      <Route path="/teachers" element={
+        <Layout>
+          <TeacherList />
         </Layout>
       } />
     </Routes>

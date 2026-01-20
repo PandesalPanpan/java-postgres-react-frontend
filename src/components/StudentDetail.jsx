@@ -126,8 +126,11 @@ const StudentDetail = () => {
 
   const calculateAverageGrade = () => {
     if (!Array.isArray(grades) || grades.length === 0) return 'N/A';
-    const sum = grades.reduce((acc, grade) => acc + (grade?.grade || 0), 0);
-    return (sum / grades.length).toFixed(2);
+    // Filter out ungraded subjects (null grades) for average calculation
+    const gradedSubjects = grades.filter(grade => grade?.grade !== null && grade?.grade !== undefined);
+    if (gradedSubjects.length === 0) return 'N/A';
+    const sum = gradedSubjects.reduce((acc, grade) => acc + (grade?.grade || 0), 0);
+    return (sum / gradedSubjects.length).toFixed(2);
   };
 
   if (loading) {

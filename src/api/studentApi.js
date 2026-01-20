@@ -113,6 +113,49 @@ export const deleteSubject = async (subjectGradeId) => {
   return response.data;
 };
 
+// Teacher API calls
+// Note: If these endpoints return 403, they may require authentication on the backend
+// Try using protectedApi instead if publicApi doesn't work
+export const getAllTeachers = async () => {
+  try {
+    const response = await publicApi.get('/api/teachers');
+    return response.data;
+  } catch (error) {
+    // If public endpoint fails with 403, try with protected API (requires auth)
+    if (error.response?.status === 403) {
+      console.warn('Teachers endpoint returned 403, trying with protected API');
+      const response = await protectedApi.get('/api/teachers');
+      return response.data;
+    }
+    throw error;
+  }
+};
+
+export const getTeacher = async (teacherId) => {
+  try {
+    const response = await publicApi.get(`/api/teachers/${teacherId}`);
+    return response.data;
+  } catch (error) {
+    // If public endpoint fails with 403, try with protected API (requires auth)
+    if (error.response?.status === 403) {
+      console.warn('Teacher endpoint returned 403, trying with protected API');
+      const response = await protectedApi.get(`/api/teachers/${teacherId}`);
+      return response.data;
+    }
+    throw error;
+  }
+};
+
+export const createTeacher = async (fullName) => {
+  const response = await protectedApi.post('/api/teachers', { full_name: fullName });
+  return response.data;
+};
+
+export const deleteTeacher = async (teacherId) => {
+  const response = await protectedApi.delete(`/api/teachers/${teacherId}`);
+  return response.data;
+};
+
 // Helper function to get grade label
 // Handles both integer (1-5) and decimal grades (1.0-5.0)
 export const getGradeLabel = (grade) => {

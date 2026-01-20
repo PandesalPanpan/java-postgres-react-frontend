@@ -78,13 +78,17 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
     setError(null);
 
     try {
-      const gradeValue = parseFloat(editGrade);
-      
-      // Validate grade is one of the allowed values
-      if (!validGrades.includes(gradeValue)) {
-        setError(`Invalid grade. Allowed values: ${validGrades.join(', ')}`);
-        setLoading(false);
-        return;
+      // Grade can be null for ungraded subjects
+      let gradeValue = null;
+      if (editGrade && editGrade.trim() !== '') {
+        gradeValue = parseFloat(editGrade);
+        
+        // Validate grade is one of the allowed values
+        if (isNaN(gradeValue) || !validGrades.includes(gradeValue)) {
+          setError(`Invalid grade. Allowed values: ${validGrades.join(', ')} or leave empty for ungraded`);
+          setLoading(false);
+          return;
+        }
       }
 
       await updateGrade(gradeId, gradeValue);
@@ -172,15 +176,26 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                     {grade.subject_code || grade.subjectCode}
                   </CardDescription>
                 </div>
-                <Badge className={getGradeColor(grade.grade)}>
-                  {grade.grade} - {getGradeLabel(grade.grade)}
-                </Badge>
+                {grade.grade !== null && grade.grade !== undefined ? (
+                  <Badge className={getGradeColor(grade.grade)}>
+                    {grade.grade} - {getGradeLabel(grade.grade)}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline">Ungraded</Badge>
+                )}
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex gap-2 text-sm text-muted-foreground">
-                <Badge variant="outline">{grade.semester}</Badge>
-                <Badge variant="outline">{grade.school_year || grade.schoolYear}</Badge>
+              <div className="flex flex-col gap-2 text-sm">
+                <div className="flex gap-2 text-muted-foreground">
+                  <Badge variant="outline">{grade.semester}</Badge>
+                  <Badge variant="outline">{grade.school_year || grade.schoolYear}</Badge>
+                </div>
+                {grade.teacherName && (
+                  <div className="text-muted-foreground">
+                    <span className="font-medium">Teacher:</span> {grade.teacherName}
+                  </div>
+                )}
               </div>
 
               {isGradeBeingEdited(grade) ? (
@@ -190,6 +205,7 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                     onChange={(e) => setEditGrade(e.target.value)}
                     disabled={loading}
                   >
+                    <option value="">Ungraded</option>
                     <option value="1">1 - Excellent</option>
                     <option value="1.25">1.25</option>
                     <option value="1.5">1.5</option>
@@ -260,6 +276,7 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                 <TableHead>Subject Code</TableHead>
                 <TableHead>Semester</TableHead>
                 <TableHead>School Year</TableHead>
+                <TableHead>Teacher</TableHead>
                 <TableHead>Grade</TableHead>
                 {isAuthenticated && (
                   <TableHead className="text-right">Actions</TableHead>
@@ -276,6 +293,9 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                   <TableCell>{grade.semester}</TableCell>
                   <TableCell>{grade.school_year || grade.schoolYear}</TableCell>
                   <TableCell>
+                    {grade.teacherName || <span className="text-muted-foreground">No teacher</span>}
+                  </TableCell>
+                  <TableCell>
                     {isGradeBeingEdited(grade) ? (
                       <Select
                         value={editGrade}
@@ -283,6 +303,7 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                         disabled={loading}
                         className="w-32"
                       >
+                        <option value="">Ungraded</option>
                         <option value="1">1 - Excellent</option>
                         <option value="1.25">1.25</option>
                         <option value="1.5">1.5</option>
@@ -294,10 +315,12 @@ const GradeSheet = ({ grades, onGradeUpdated, onGradeDeleted }) => {
                         <option value="3">3 - Minimum Passing</option>
                         <option value="5">5 - Failure</option>
                       </Select>
-                    ) : (
+                    ) : grade.grade !== null && grade.grade !== undefined ? (
                       <Badge className={getGradeColor(grade.grade)}>
                         {grade.grade} - {getGradeLabel(grade.grade)}
                       </Badge>
+                    ) : (
+                      <Badge variant="outline">Ungraded</Badge>
                     )}
                   </TableCell>
                   {isAuthenticated && (
